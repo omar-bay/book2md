@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from .config import ConfigError, Settings
+from .ocr_engine import OllamaOCREngine
+from .pipeline import Pipeline, PipelineError
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="book-to-md", description="Convert a PDF book into Markdown with local Ollama OCR.")
+    parser.add_argument("pdf", type=Path, help="source PDF file")
+    parser.add_argument("--model", dest="ollama_model", help="Ollama model name")
+    parser.add_argument("--ollama-url", dest="ollama_base_url", help="Ollama base URL")
+    parser.add_argument("--dpi", type=int, help="rendering DPI")
+    parser.add_argument("--output-dir", type=Path, help="root directory for per-book workspaces")
+    parser.add_argument("--retries", type=int, help="OCR retry count")
+    parser.add_argument("--timeout", type=float, help="OCR request timeout in seconds")
+    parser.add_argument("--resume", action="store_true", help="resume an existing book workspace")
+    parser.add_argument("--retry-failed", action="store_true", help="retry artifacts marked as failed")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        settings = Settings.from_environment().with_overrides(
+            ollama_model=args.ollama_model if args.ollama_model is not None else None,
+            ollama_base_url=args.ollama_base_url if args.ollama_base_url is not None else None,
+            output_dir=args.output_dir if args.output_dir is not None else None,
+            dpi=args.dpi if args.dpi is not None else None,
+            retries=args.retries if args.retries is not None else None,
+            timeout=args.timeout if args.timeout is not None else None,
+        )
+        if not args.pdf.is_file():
+            raise ConfigError(f"PDF not found: {args.pdf}")
+        if args.pdf.suffix.lower() != ".pdf":
+            raise ConfigError("input must be a PDF file")
+        engine = OllamaOCREngine(settings.ollama_base_url, settings.ollama_model, settings.timeout, settings.retries)
+        print(f"Book to MD | {args.pdf.name} | model: {settings.ollama_model}")
+        pipeline = Pipeline(args.pdf, settings.output_dir, settings.dpi, engine, args.resume, args.retry_failed)
+        output_path = pipeline.run(lambda current, total, name: print(f"[{current}/{total}] {name}"))
+        print(f"Completed: {output_path}")
+        return 0
+    except (ConfigError, PipelineError, FileNotFoundError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
