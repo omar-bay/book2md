@@ -5,8 +5,21 @@ import sys
 from pathlib import Path
 
 from .config import ConfigError, Settings
+from .models import PageRange
 from .ocr_engine import OllamaOCREngine
 from .pipeline import Pipeline, PipelineError
+
+
+def parse_page_range(value: str) -> PageRange:
+    try:
+        start_text, end_text = value.split("-", maxsplit=1)
+        start_page = int(start_text)
+        end_page = int(end_text)
+    except (ValueError, AttributeError) as error:
+        raise argparse.ArgumentTypeError("pages must use START-END format") from error
+    if start_page < 1 or end_page < start_page:
+        raise argparse.ArgumentTypeError("pages must be a valid 1-based range")
+    return start_page, end_page
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -18,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, help="root directory for per-book workspaces")
     parser.add_argument("--retries", type=int, help="OCR retry count")
     parser.add_argument("--timeout", type=float, help="OCR request timeout in seconds")
+    parser.add_argument("--pages", type=parse_page_range, metavar="START-END", help="inclusive 1-based page range to process")
     parser.add_argument("--resume", action="store_true", help="resume an existing book workspace")
     parser.add_argument("--retry-failed", action="store_true", help="retry artifacts marked as failed")
     return parser
@@ -41,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ConfigError("input must be a PDF file")
         engine = OllamaOCREngine(settings.ollama_base_url, settings.ollama_model, settings.timeout, settings.retries)
         print(f"Book to MD | {args.pdf.name} | model: {settings.ollama_model}")
-        pipeline = Pipeline(args.pdf, settings.output_dir, settings.dpi, engine, args.resume, args.retry_failed)
+        pipeline = Pipeline(args.pdf, settings.output_dir, settings.dpi, engine, args.resume, args.retry_failed, args.pages)
         output_path = pipeline.run(lambda current, total, name: print(f"[{current}/{total}] {name}"))
         print(f"Completed: {output_path}")
         return 0

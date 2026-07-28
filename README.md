@@ -34,10 +34,18 @@ ollama pull deepseek-ocr
 python main.py "input\book.pdf"
 ```
 
+To process only a page range, use 1-based inclusive page numbers:
+
+```powershell
+python main.py "input\book.pdf" --pages 10-20
+```
+
+The range must be within the PDF and have a start page no greater than its end page.
+
 The CLI also accepts overrides:
 
 ```powershell
-python main.py "input\book.pdf" --model deepseek-ocr --dpi 200 --resume
+python main.py "input\book.pdf" --model deepseek-ocr --dpi 200 --pages 10-20 --resume
 ```
 
 Each book gets a workspace under `book_processing/<book-name>/`:
@@ -46,11 +54,11 @@ Each book gets a workspace under `book_processing/<book-name>/`:
 images/                 rendered top and bottom half-pages
 ocr/raw/                raw Ollama responses
 ocr/markdown/           Markdown response for each half-page
-manifest.json           completion, attempt, and failure state
+manifest.json           selected range, completion, attempt, and failure state
 <book-name>.md          final assembled Markdown
 ```
 
-`--resume` loads the existing manifest and skips completed artifacts. Failed artifacts require `--retry-failed` before they are attempted again. The final Markdown is written only after every half-page is complete.
+`--resume` loads the existing manifest and skips completed artifacts. When `--pages` is used, a resumed run must use the same page range as the existing manifest. Failed artifacts require `--retry-failed` before they are attempted again. The final Markdown is written only after every selected half-page is complete.
 
 ## Development
 

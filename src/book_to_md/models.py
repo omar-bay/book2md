@@ -5,6 +5,9 @@ from enum import StrEnum
 from typing import Any
 
 
+PageRange = tuple[int, int]
+
+
 class ArtifactStatus(StrEnum):
     PENDING = "pending"
     PROCESSING = "processing"
@@ -40,6 +43,7 @@ class Manifest:
     book_name: str
     total_pages: int
     artifacts: list[Artifact] = field(default_factory=list)
+    page_range: PageRange | None = None
     version: int = 1
 
     def to_dict(self) -> dict[str, Any]:
@@ -48,6 +52,7 @@ class Manifest:
             "source_pdf": self.source_pdf,
             "book_name": self.book_name,
             "total_pages": self.total_pages,
+            "page_range": list(self.page_range) if self.page_range is not None else None,
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
         }
 
@@ -58,5 +63,6 @@ class Manifest:
             book_name=data["book_name"],
             total_pages=data["total_pages"],
             artifacts=[Artifact.from_dict(item) for item in data["artifacts"]],
+            page_range=tuple(data["page_range"]) if data.get("page_range") is not None else None,
             version=data.get("version", 1),
         )

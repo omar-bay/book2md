@@ -6,7 +6,7 @@ from typing import Callable
 
 from .manifest import ManifestStore
 from .markdown_builder import build_markdown
-from .models import ArtifactStatus
+from .models import ArtifactStatus, PageRange
 from .ocr_engine import DEFAULT_PROMPT, OCREngine
 from .pdf_processor import book_workspace, render_book
 
@@ -19,13 +19,14 @@ ProgressCallback = Callable[[int, int, str], None]
 
 
 class Pipeline:
-    def __init__(self, pdf_path: Path, output_root: Path, dpi: int, engine: OCREngine, resume: bool = False, retry_failed: bool = False) -> None:
+    def __init__(self, pdf_path: Path, output_root: Path, dpi: int, engine: OCREngine, resume: bool = False, retry_failed: bool = False, page_range: PageRange | None = None) -> None:
         self.pdf_path = pdf_path.resolve()
         self.output_root = output_root.resolve()
         self.dpi = dpi
         self.engine = engine
         self.resume = resume
         self.retry_failed = retry_failed
+        self.page_range = page_range
 
     def run(self, progress: ProgressCallback | None = None) -> Path:
         workspace = book_workspace(self.output_root, self.pdf_path)
@@ -33,8 +34,13 @@ class Pipeline:
         store = ManifestStore(manifest_path)
         if self.resume and manifest_path.is_file():
             manifest = store.load()
+            if manifest.page_range != self.page_range:
+                raise PipelineError("requested page range does not match the existing manifest")
         else:
-            manifest = render_book(self.pdf_path, workspace, self.dpi)
+            try:
+                manifest = render_book(self.pdf_path, workspace, self.dpi, self.page_range)
+            except ValueError as error:
+                raise PipelineError(str(error)) from error
             store.save(manifest)
         total = len(manifest.artifacts)
         for index, artifact in enumerate(manifest.artifacts, start=1):
