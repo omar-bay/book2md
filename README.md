@@ -8,44 +8,60 @@ Book to MD is a local Python CLI that converts PDF books into Markdown using pag
 - Ollama running locally
 - A vision-capable OCR model available in Ollama, configured through `OLLAMA_MODEL`
 
-Install dependencies in a virtual environment:
+Install dependencies in a Linux virtual environment:
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -e ".[test]"
 ```
-OR
-```
+
+Or use Conda:
+
+```bash
 conda create --name py-book2md python=3.12.8
 conda activate py-book2md
 python -m pip install -e ".[test]"
 ```
 
-Copy `.env.example` to `.env`, then adjust the model name if needed. For example:
+Copy `.env.example` to `.env`, then adjust the model name if needed:
 
-```powershell
+```bash
+cp .env.example .env
 ollama pull deepseek-ocr
 ```
 
 ## Usage
 
-```powershell
-python main.py "input\book.pdf"
+Show the command manual at any time:
+
+```bash
+book-to-md --help
 ```
 
-To process only a page range, use 1-based inclusive page numbers:
+The installed `book-to-md` command is the preferred Linux entry point. The same help and conversion commands are available through the module and the repository script:
 
-```powershell
-python main.py "input\book.pdf" --pages 10-20
+```bash
+python3 -m book_to_md --help
+python3 main.py --help
 ```
 
-The range must be within the PDF and have a start page no greater than its end page.
+Convert a PDF book:
+
+```bash
+book-to-md input/book.pdf
+```
+
+To process only a page range, use 1-based inclusive page numbers. The range must be within the PDF and have a start page no greater than its end page:
+
+```bash
+book-to-md input/book.pdf --pages 10-20
+```
 
 Pages are split into two equal horizontal image segments by default. To use four segments for smaller text, for example:
 
-```powershell
-python main.py "input\book.pdf" --pages 10-20 --img-per-page 4
+```bash
+book-to-md input/book.pdf --pages 10-20 --img-per-page 4
 ```
 
 `--img-per-page` must be a positive integer. Segments are processed from top to bottom.
@@ -54,9 +70,17 @@ The final Markdown includes an HTML comment after each original PDF page, such a
 
 The CLI also accepts overrides:
 
-```powershell
-python main.py "input\book.pdf" --model deepseek-ocr --dpi 200 --pages 10-20 --resume
+```bash
+book-to-md input/book.pdf --model deepseek-ocr --dpi 200 --pages 10-20 --resume
 ```
+
+Resume an existing workspace and retry failed OCR artifacts:
+
+```bash
+book-to-md input/book.pdf --resume --retry-failed
+```
+
+Configuration can be supplied through `.env` or shell variables. The available variables are `OLLAMA_MODEL`, `OLLAMA_BASE_URL`, `BOOK_TO_MD_OUTPUT_DIR`, `BOOK_TO_MD_DPI`, `BOOK_TO_MD_RETRIES`, and `BOOK_TO_MD_TIMEOUT`.
 
 Each book gets a workspace under `book_processing/<book-name>/`:
 
@@ -74,7 +98,7 @@ manifest.json           selected range, completion, attempt, and failure state
 
 Run the tests without Ollama:
 
-```powershell
+```bash
 python -m pytest
 ```
 

@@ -87,6 +87,20 @@ def test_cli_img_per_page_defaults_and_parses() -> None:
         parser.parse_args(["book.pdf", "--img-per-page", "0"])
 
 
+def test_cli_help_is_available_without_a_pdf(capsys: pytest.CaptureFixture[str]) -> None:
+    parser = build_parser()
+
+    with pytest.raises(SystemExit) as error:
+        parser.parse_args(["--help"])
+
+    assert error.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "usage: book-to-md" in help_text
+    assert "--pages START-END" in help_text
+    assert "--resume --retry-failed" in help_text
+    assert "BOOK_TO_MD_OUTPUT_DIR" in help_text
+
+
 def test_pipeline_splits_pages_into_configured_segments(tmp_path: Path) -> None:
     pdf = tmp_path / "sample.pdf"
     make_pdf(pdf)

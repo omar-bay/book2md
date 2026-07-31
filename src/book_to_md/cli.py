@@ -33,7 +33,24 @@ def parse_positive_int(value: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="book-to-md", description="Convert a PDF book into Markdown with local Ollama OCR.")
+    parser = argparse.ArgumentParser(
+        prog="book-to-md",
+        description="Convert a PDF book into Markdown with local Ollama OCR.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "examples:\n"
+            "  book-to-md book.pdf\n"
+            "  book-to-md book.pdf --pages 10-20 --img-per-page 4\n"
+            "  book-to-md book.pdf --resume --retry-failed\n\n"
+            "environment:\n"
+            "  OLLAMA_MODEL       vision-capable Ollama model name\n"
+            "  OLLAMA_BASE_URL    Ollama API URL\n"
+            "  BOOK_TO_MD_OUTPUT_DIR  root directory for book workspaces\n"
+            "  BOOK_TO_MD_DPI     rendering DPI\n"
+            "  BOOK_TO_MD_RETRIES OCR retry count\n"
+            "  BOOK_TO_MD_TIMEOUT  OCR request timeout in seconds"
+        ),
+    )
     parser.add_argument("pdf", type=Path, help="source PDF file")
     parser.add_argument("--model", dest="ollama_model", help="Ollama model name")
     parser.add_argument("--ollama-url", dest="ollama_base_url", help="Ollama base URL")
