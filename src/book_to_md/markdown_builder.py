@@ -23,13 +23,19 @@ def normalize_markdown(text: str) -> str:
 
 def build_markdown(manifest: Manifest, output_path: Path) -> Path:
     parts: list[str] = []
+    current_page: int | None = None
     for artifact in sorted(manifest.artifacts, key=_artifact_sort_key):
+        if current_page is not None and artifact.page_number != current_page:
+            parts.append(f"<!-- Page {current_page} -->")
+        current_page = artifact.page_number
         markdown_path = Path(artifact.markdown_path)
         if not markdown_path.is_file():
             raise FileNotFoundError(f"Missing Markdown artifact: {markdown_path}")
         content = markdown_path.read_text(encoding="utf-8").strip()
         if content:
             parts.append(content)
+    if current_page is not None:
+        parts.append(f"<!-- Page {current_page} -->")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_suffix(".tmp")
     temporary.write_text(normalize_markdown("\n\n".join(parts)), encoding="utf-8")

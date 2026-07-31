@@ -50,6 +50,8 @@ python main.py "input\book.pdf" --pages 10-20 --img-per-page 4
 
 `--img-per-page` must be a positive integer. Segments are processed from top to bottom.
 
+The final Markdown includes an HTML comment after each original PDF page, such as `<!-- Page 10 -->`. These markers preserve the source page number without adding visible text when the Markdown is rendered.
+
 The CLI also accepts overrides:
 
 ```powershell

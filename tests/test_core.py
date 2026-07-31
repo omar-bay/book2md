@@ -32,7 +32,10 @@ def test_pipeline_creates_ordered_resumable_artifacts(tmp_path: Path) -> None:
 
     output = Pipeline(pdf, tmp_path / "runs", 72, engine).run()
 
-    assert output.read_text(encoding="utf-8") == "# Extracted\n\n# Extracted\n\n# Extracted\n\n# Extracted\n"
+    assert output.read_text(encoding="utf-8") == (
+        "# Extracted\n\n# Extracted\n\n<!-- Page 1 -->\n\n"
+        "# Extracted\n\n# Extracted\n\n<!-- Page 2 -->\n"
+    )
     assert [path.name for path in engine.calls] == [
         "page_0001_top.png", "page_0001_bottom.png",
         "page_0002_top.png", "page_0002_bottom.png",
@@ -61,7 +64,10 @@ def test_pipeline_processes_only_selected_pages(tmp_path: Path) -> None:
 
     output = Pipeline(pdf, tmp_path / "runs", 72, engine, page_range=(2, 3)).run()
 
-    assert output.read_text(encoding="utf-8") == "# Extracted\n\n# Extracted\n\n# Extracted\n\n# Extracted\n"
+    assert output.read_text(encoding="utf-8") == (
+        "# Extracted\n\n# Extracted\n\n<!-- Page 2 -->\n\n"
+        "# Extracted\n\n# Extracted\n\n<!-- Page 3 -->\n"
+    )
     assert [path.name for path in engine.calls] == [
         "page_0002_top.png", "page_0002_bottom.png",
         "page_0003_top.png", "page_0003_bottom.png",
@@ -86,7 +92,7 @@ def test_pipeline_splits_pages_into_configured_segments(tmp_path: Path) -> None:
     make_pdf(pdf)
     engine = FakeOCREngine("# Extracted")
 
-    Pipeline(pdf, tmp_path / "runs", 72, engine, images_per_page=4).run()
+    output = Pipeline(pdf, tmp_path / "runs", 72, engine, images_per_page=4).run()
 
     assert [path.name for path in engine.calls] == [
         "page_0001_part_01.png",
@@ -105,6 +111,7 @@ def test_pipeline_splits_pages_into_configured_segments(tmp_path: Path) -> None:
     manifest = json.loads((tmp_path / "runs" / "sample" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["images_per_page"] == 4
     assert [item["segment_index"] for item in manifest["artifacts"]] == [0, 1, 2, 3]
+    assert output.read_text(encoding="utf-8").endswith("<!-- Page 1 -->\n")
 
 
 def test_resume_requires_the_same_images_per_page(tmp_path: Path) -> None:
