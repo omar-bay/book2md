@@ -19,7 +19,17 @@ ProgressCallback = Callable[[int, int, str], None]
 
 
 class Pipeline:
-    def __init__(self, pdf_path: Path, output_root: Path, dpi: int, engine: OCREngine, resume: bool = False, retry_failed: bool = False, page_range: PageRange | None = None) -> None:
+    def __init__(
+        self,
+        pdf_path: Path,
+        output_root: Path,
+        dpi: int,
+        engine: OCREngine,
+        resume: bool = False,
+        retry_failed: bool = False,
+        page_range: PageRange | None = None,
+        images_per_page: int = 2,
+    ) -> None:
         self.pdf_path = pdf_path.resolve()
         self.output_root = output_root.resolve()
         self.dpi = dpi
@@ -27,8 +37,11 @@ class Pipeline:
         self.resume = resume
         self.retry_failed = retry_failed
         self.page_range = page_range
+        self.images_per_page = images_per_page
 
     def run(self, progress: ProgressCallback | None = None) -> Path:
+        if not isinstance(self.images_per_page, int) or self.images_per_page < 1:
+            raise PipelineError("images_per_page must be greater than zero")
         workspace = book_workspace(self.output_root, self.pdf_path)
         manifest_path = workspace / "manifest.json"
         store = ManifestStore(manifest_path)
@@ -36,9 +49,17 @@ class Pipeline:
             manifest = store.load()
             if manifest.page_range != self.page_range:
                 raise PipelineError("requested page range does not match the existing manifest")
+            if manifest.images_per_page != self.images_per_page:
+                raise PipelineError("requested images-per-page value does not match the existing manifest")
         else:
             try:
-                manifest = render_book(self.pdf_path, workspace, self.dpi, self.page_range)
+                manifest = render_book(
+                    self.pdf_path,
+                    workspace,
+                    self.dpi,
+                    self.page_range,
+                    self.images_per_page,
+                )
             except ValueError as error:
                 raise PipelineError(str(error)) from error
             store.save(manifest)

@@ -9,7 +9,7 @@ import httpx
 
 
 DEFAULT_PROMPT = (
-    "Extract all visible text from this book page half in reading order. "
+    "Extract all visible text from this book page segment in reading order. "
     "Support English and Arabic. Return only clean Markdown text, with no commentary, "
     "code fences, or explanation. Preserve headings, paragraphs, lists, and footnotes "
     "when they are visually clear. Do not invent missing text."

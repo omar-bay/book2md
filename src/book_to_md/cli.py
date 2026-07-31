@@ -22,6 +22,16 @@ def parse_page_range(value: str) -> PageRange:
     return start_page, end_page
 
 
+def parse_positive_int(value: str) -> int:
+    try:
+        result = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("value must be an integer") from error
+    if result < 1:
+        raise argparse.ArgumentTypeError("value must be greater than zero")
+    return result
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="book-to-md", description="Convert a PDF book into Markdown with local Ollama OCR.")
     parser.add_argument("pdf", type=Path, help="source PDF file")
@@ -32,6 +42,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--retries", type=int, help="OCR retry count")
     parser.add_argument("--timeout", type=float, help="OCR request timeout in seconds")
     parser.add_argument("--pages", type=parse_page_range, metavar="START-END", help="inclusive 1-based page range to process")
+    parser.add_argument(
+        "--img-per-page",
+        type=parse_positive_int,
+        default=2,
+        metavar="COUNT",
+        help="number of equal top-to-bottom image segments per page (default: 2)",
+    )
     parser.add_argument("--resume", action="store_true", help="resume an existing book workspace")
     parser.add_argument("--retry-failed", action="store_true", help="retry artifacts marked as failed")
     return parser
@@ -55,7 +72,16 @@ def main(argv: list[str] | None = None) -> int:
             raise ConfigError("input must be a PDF file")
         engine = OllamaOCREngine(settings.ollama_base_url, settings.ollama_model, settings.timeout, settings.retries)
         print(f"Book to MD | {args.pdf.name} | model: {settings.ollama_model}")
-        pipeline = Pipeline(args.pdf, settings.output_dir, settings.dpi, engine, args.resume, args.retry_failed, args.pages)
+        pipeline = Pipeline(
+            args.pdf,
+            settings.output_dir,
+            settings.dpi,
+            engine,
+            args.resume,
+            args.retry_failed,
+            args.pages,
+            args.img_per_page,
+        )
         output_path = pipeline.run(lambda current, total, name: print(f"[{current}/{total}] {name}"))
         print(f"Completed: {output_path}")
         return 0

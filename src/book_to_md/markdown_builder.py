@@ -23,7 +23,7 @@ def normalize_markdown(text: str) -> str:
 
 def build_markdown(manifest: Manifest, output_path: Path) -> Path:
     parts: list[str] = []
-    for artifact in sorted(manifest.artifacts, key=lambda item: (item.page_number, item.half != "top")):
+    for artifact in sorted(manifest.artifacts, key=_artifact_sort_key):
         markdown_path = Path(artifact.markdown_path)
         if not markdown_path.is_file():
             raise FileNotFoundError(f"Missing Markdown artifact: {markdown_path}")
@@ -35,3 +35,11 @@ def build_markdown(manifest: Manifest, output_path: Path) -> Path:
     temporary.write_text(normalize_markdown("\n\n".join(parts)), encoding="utf-8")
     os.replace(temporary, output_path)
     return output_path
+
+
+def _artifact_sort_key(artifact: Artifact) -> tuple[int, int]:
+    if artifact.segment_index == 0 and artifact.half in {"top", "bottom"}:
+        segment_index = 0 if artifact.half == "top" else 1
+    else:
+        segment_index = artifact.segment_index
+    return artifact.page_number, segment_index

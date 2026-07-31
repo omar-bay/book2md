@@ -5,9 +5,12 @@ from pathlib import Path
 
 import fitz
 import pytest
+from PIL import Image
 
+from book_to_md.cli import build_parser
 from book_to_md.config import ConfigError, Settings
 from book_to_md.markdown_builder import normalize_markdown
+from book_to_md.models import Manifest
 from book_to_md.ocr_engine import FakeOCREngine
 from book_to_md.pipeline import Pipeline, PipelineError
 
@@ -66,6 +69,66 @@ def test_pipeline_processes_only_selected_pages(tmp_path: Path) -> None:
     manifest = json.loads((tmp_path / "runs" / "sample" / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["page_range"] == [2, 3]
     assert [item["page_number"] for item in manifest["artifacts"]] == [2, 2, 3, 3]
+
+
+def test_cli_img_per_page_defaults_and_parses() -> None:
+    parser = build_parser()
+
+    assert parser.parse_args(["book.pdf"]).img_per_page == 2
+    assert parser.parse_args(["book.pdf", "--img-per-page", "4"]).img_per_page == 4
+
+    with pytest.raises(SystemExit):
+        parser.parse_args(["book.pdf", "--img-per-page", "0"])
+
+
+def test_pipeline_splits_pages_into_configured_segments(tmp_path: Path) -> None:
+    pdf = tmp_path / "sample.pdf"
+    make_pdf(pdf)
+    engine = FakeOCREngine("# Extracted")
+
+    Pipeline(pdf, tmp_path / "runs", 72, engine, images_per_page=4).run()
+
+    assert [path.name for path in engine.calls] == [
+        "page_0001_part_01.png",
+        "page_0001_part_02.png",
+        "page_0001_part_03.png",
+        "page_0001_part_04.png",
+    ]
+    image_paths = [tmp_path / "runs" / "sample" / "images" / path.name for path in engine.calls]
+    with Image.open(image_paths[0]) as first_image:
+        assert first_image.size == (200, 75)
+    heights = []
+    for path in image_paths:
+        with Image.open(path) as image:
+            heights.append(image.height)
+    assert heights == [75, 75, 75, 75]
+    manifest = json.loads((tmp_path / "runs" / "sample" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["images_per_page"] == 4
+    assert [item["segment_index"] for item in manifest["artifacts"]] == [0, 1, 2, 3]
+
+
+def test_resume_requires_the_same_images_per_page(tmp_path: Path) -> None:
+    pdf = tmp_path / "sample.pdf"
+    make_pdf(pdf)
+    Pipeline(pdf, tmp_path / "runs", 72, FakeOCREngine("# First"), images_per_page=4).run()
+
+    with pytest.raises(PipelineError, match="images-per-page"):
+        Pipeline(pdf, tmp_path / "runs", 72, FakeOCREngine("# Second"), resume=True, images_per_page=2).run()
+
+    second_engine = FakeOCREngine("# Second")
+    Pipeline(pdf, tmp_path / "runs", 72, second_engine, resume=True, images_per_page=4).run()
+    assert second_engine.calls == []
+
+
+def test_legacy_manifest_defaults_to_two_images_per_page() -> None:
+    manifest = Manifest.from_dict({
+        "source_pdf": "sample.pdf",
+        "book_name": "sample",
+        "total_pages": 1,
+        "artifacts": [],
+    })
+
+    assert manifest.images_per_page == 2
 
 
 def test_pipeline_rejects_page_range_outside_pdf(tmp_path: Path) -> None:

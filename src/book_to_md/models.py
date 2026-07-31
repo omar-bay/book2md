@@ -23,6 +23,7 @@ class Artifact:
     image_path: str
     raw_path: str
     markdown_path: str
+    segment_index: int = 0
     status: ArtifactStatus = ArtifactStatus.PENDING
     attempts: int = 0
     error: str | None = None
@@ -44,7 +45,8 @@ class Manifest:
     total_pages: int
     artifacts: list[Artifact] = field(default_factory=list)
     page_range: PageRange | None = None
-    version: int = 1
+    images_per_page: int = 2
+    version: int = 2
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -53,6 +55,7 @@ class Manifest:
             "book_name": self.book_name,
             "total_pages": self.total_pages,
             "page_range": list(self.page_range) if self.page_range is not None else None,
+            "images_per_page": self.images_per_page,
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
         }
 
@@ -64,5 +67,6 @@ class Manifest:
             total_pages=data["total_pages"],
             artifacts=[Artifact.from_dict(item) for item in data["artifacts"]],
             page_range=tuple(data["page_range"]) if data.get("page_range") is not None else None,
+            images_per_page=data.get("images_per_page", 2),
             version=data.get("version", 1),
         )
